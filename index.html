@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Planejador de manobra SE(2) para móveis em corredores e auditor de acessibilidade cadeirante NBR 9050 e ADA, 100% offline.">
+  <title>passa-na-porta — Manobra SE(2) &amp; Auditoria NBR 9050 / ADA</title>
+  <link rel="stylesheet" href="css/planta.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="4" y="4" width="24" height="24" rx="3" stroke="currentColor" stroke-width="2.2"/>
+          <path d="M10 24V10H20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M10 24A10 10 0 0 0 20 14" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 2.5"/>
+          <circle cx="10" cy="24" r="2.2" fill="currentColor"/>
+        </svg>
+        <div class="brand-text">
+          <h1>passa-na-porta</h1>
+          <span>Manobra SE(2) &amp; Auditoria NBR 9050 / ADA</span>
+        </div>
+      </div>
+
+      <nav class="mode-tabs" aria-label="Modos de análise">
+        <button type="button" id="tab-move" class="mode-tab active">Manobra SE(2)</button>
+        <button type="button" id="tab-audit" class="mode-tab">Auditoria NBR 9050 / ADA</button>
+      </nav>
+
+      <div class="top-actions">
+        <select id="preset-select" aria-label="Selecionar planta de exemplo"></select>
+        <button type="button" id="btn-import-json">Importar JSON</button>
+        <button type="button" id="btn-export-json">Salvar JSON</button>
+        <button type="button" id="btn-export-svg">Exportar SVG</button>
+        <button type="button" id="btn-theme">Cianótipo</button>
+        <input type="file" id="file-import-json" accept="application/json,.json" hidden>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="rail" aria-label="Ferramentas de planta baixa">
+        <section class="panel-group">
+          <h2 class="group-title">Ferramentas (snap 5 cm)</h2>
+          <div class="tool-grid">
+            <button type="button" class="tool-btn active" data-tool="select">Selecionar</button>
+            <button type="button" class="tool-btn" data-tool="wall">Parede</button>
+            <button type="button" class="tool-btn" data-tool="door">Porta / Vão</button>
+            <button type="button" class="tool-btn" data-tool="pillar">Pilar / Fixo</button>
+            <button type="button" class="tool-btn" data-tool="origin">Origem (O)</button>
+            <button type="button" class="tool-btn" data-tool="goal">Destino (D)</button>
+            <button type="button" class="tool-btn" data-tool="erase">Borracha</button>
+            <button type="button" id="btn-undo">Desfazer</button>
+          </div>
+          <button type="button" id="btn-clear-inner">Limpar paredes internas</button>
+        </section>
+
+        <section class="panel-group">
+          <h2 class="group-title">Dimensões da Planta (cm)</h2>
+          <div class="field-grid">
+            <div class="field">
+              <label for="room-w">Largura</label>
+              <input type="number" id="room-w" min="200" max="1200" step="5" value="620">
+            </div>
+            <div class="field">
+              <label for="room-h">Profund.</label>
+              <input type="number" id="room-h" min="200" max="900" step="5" value="440">
+            </div>
+            <div class="field">
+              <label for="room-ceil">Pé-direito</label>
+              <input type="number" id="room-ceil" min="180" max="450" step="5" value="260">
+            </div>
+            <div class="field">
+              <label for="room-door-h">Alt. porta</label>
+              <input type="number" id="room-door-h" min="160" max="300" step="5" value="210">
+            </div>
+          </div>
+          <button type="button" id="btn-apply-room">Aplicar medidas</button>
+        </section>
+
+        <section class="panel-group">
+          <h2 class="group-title">Portas &amp; Orientação</h2>
+          <label class="check-opt">
+            <input type="checkbox" id="chk-closed-doors">
+            <span>Considerar folha da porta</span>
+          </label>
+          <label class="check-opt">
+            <input type="checkbox" id="chk-free-goal" checked>
+            <span>Ângulo livre no destino</span>
+          </label>
+          <div class="field-grid">
+            <div class="field">
+              <label for="start-angle">Ângulo O (°)</label>
+              <input type="number" id="start-angle" min="-360" max="360" step="5" value="0">
+            </div>
+            <div class="field">
+              <label for="goal-angle">Ângulo D (°)</label>
+              <input type="number" id="goal-angle" min="-360" max="360" step="5" value="90">
+            </div>
+          </div>
+        </section>
+
+        <section class="panel-group">
+          <h2 class="group-title">Legenda EDT</h2>
+          <div class="legend-row"><span class="swatch red"></span><span>&lt; 80 cm (crítico)</span></div>
+          <div class="legend-row"><span class="swatch amber"></span><span>80–90 cm (apertado)</span></div>
+          <div class="legend-row"><span class="swatch blue"></span><span>90–150 cm (passagem)</span></div>
+          <div class="legend-row"><span class="swatch green"></span><span>&ge; 150 cm (giro 360°)</span></div>
+        </section>
+      </aside>
+
+      <section class="stage" aria-label="Prancheta interativa">
+        <div class="canvas-wrap">
+          <canvas id="blueprint-canvas"></canvas>
+
+          <div class="hud-top">
+            <span id="edt-badge" class="hud-pill">EDT —</span>
+            <span id="cursor-coords" class="hud-pill">0, 0 cm</span>
+            <div class="zoom-strip">
+              <button type="button" id="btn-zoom-out" aria-label="Diminuir zoom">−</button>
+              <button type="button" id="btn-zoom-reset" aria-label="Ajustar zoom">1:1</button>
+              <button type="button" id="btn-zoom-in" aria-label="Aumentar zoom">+</button>
+            </div>
+          </div>
+
+          <div id="tool-hint" class="hud-hint">Selecionar / Mover (arraste O/D ou fundo)</div>
+        </div>
+
+        <div class="playback-bar">
+          <button type="button" id="btn-plan" class="primary">Calcular Manobra</button>
+          <button type="button" id="btn-play" disabled>Reproduzir</button>
+          <button type="button" id="btn-reset-anim">Início</button>
+
+          <div class="scrub-wrap">
+            <input type="range" id="scrub-slider" min="0" max="1000" value="0" aria-label="Progresso da manobra" disabled>
+            <span id="scrub-readout" class="mono-readout">0%</span>
+          </div>
+
+          <div class="layer-toggles">
+            <label class="check-opt"><input type="checkbox" id="chk-swept" checked><span>Rastro</span></label>
+            <label class="check-opt"><input type="checkbox" id="chk-heatmap"><span>Mapa EDT</span></label>
+            <label class="check-opt"><input type="checkbox" id="chk-turn"><span>Giros</span></label>
+            <label class="check-opt"><input type="checkbox" id="chk-grid" checked><span>Grade</span></label>
+          </div>
+        </div>
+      </section>
+
+      <aside class="inspector" aria-label="Parâmetros e diagnóstico">
+        <div id="panel-move">
+          <section class="panel-group">
+            <h2 class="group-title">Móvel / Objeto</h2>
+            <div class="field">
+              <label for="furn-kind">Modelo</label>
+              <select id="furn-kind"></select>
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label for="furn-w">Compr. (cm)</label>
+                <input type="number" id="furn-w" min="20" max="400" step="1" value="118">
+              </div>
+              <div class="field">
+                <label for="furn-d">Larg. (cm)</label>
+                <input type="number" id="furn-d" min="20" max="350" step="1" value="75">
+              </div>
+              <div class="field">
+                <label for="furn-h">Altura (cm)</label>
+                <input type="number" id="furn-h" min="20" max="260" step="1" value="82">
+              </div>
+            </div>
+            <div id="sofa-l-fields" class="field-grid">
+              <div class="field">
+                <label for="furn-arm">Assento L (cm)</label>
+                <input type="number" id="furn-arm" min="30" max="150" step="1" value="38">
+              </div>
+              <div class="field">
+                <label for="furn-side">Lado chaise</label>
+                <select id="furn-side">
+                  <option value="right" selected>Direita</option>
+                  <option value="left">Esquerda</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel-group">
+            <h2 class="group-title">Resultado da Manobra</h2>
+            <div id="result-box"></div>
+          </section>
+        </div>
+
+        <div id="panel-audit" hidden>
+          <section class="panel-group">
+            <h2 class="group-title">Norma de Acessibilidade</h2>
+            <div class="field">
+              <label for="std-select">Padrão técnico</label>
+              <select id="std-select">
+                <option value="nbr9050">ABNT NBR 9050:2020 (Brasil)</option>
+                <option value="ada">ADA 2010 (EUA)</option>
+              </select>
+            </div>
+            <button type="button" id="btn-wheelchair-route" class="accent-ok">Testar Rota Cadeirante (80×120)</button>
+            <button type="button" id="btn-export-report">Exportar Relatório JSON</button>
+          </section>
+
+          <section class="panel-group">
+            <h2 class="group-title">Conformidade &amp; Estrangulamentos</h2>
+            <div id="audit-box"></div>
+          </section>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/geometry.js"></script>
+  <script src="js/edt.js"></script>
+  <script src="js/planner-se2.js"></script>
+  <script src="js/accessibility.js"></script>
+  <script src="js/presets.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
