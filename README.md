@@ -1,5 +1,7 @@
 # passa-na-porta
 
+[![CI](https://github.com/C12V/passa-na-porta/actions/workflows/ci.yml/badge.svg)](https://github.com/C12V/passa-na-porta/actions/workflows/ci.yml)
+
 Planejador interativo de manobra em `SE(2) = R^2 x S^1` para móveis em corredores estreitos e auditor de acessibilidade para cadeira de rodas conforme **ABNT NBR 9050:2020** e **ADA 2010**. Aplicação web estática em PT-BR, 100% offline, sem CDNs ou dependências externas, preparada para Vercel (com cabeçalhos estritos de CSP e isolamento) e GitHub Pages.
 
 ## O que o projeto faz
