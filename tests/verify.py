@@ -549,7 +549,7 @@ class TestPassaNaPorta(unittest.TestCase):
         )
         self.assertIsNone(emoji_re.search(readme))
         lic = (ROOT / "LICENSE").read_text(encoding="utf-8")
-        self.assertIn("MIT License", lic)
+        self.assertIn("Apache License", lic)
         self.assertIn("2026 Carlos", lic)
 
 
