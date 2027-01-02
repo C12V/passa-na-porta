@@ -342,7 +342,7 @@ class TestPassaNaPorta(unittest.TestCase):
 
     def test_04_no_external_urls(self):
         for rel in REQUIRED_FILES:
-            if rel in ("README.md", "LICENSE", ".gitignore"):
+            if rel in ("README.md", "LICENSE", "NOTICE", ".gitignore"):
                 continue
             txt = (ROOT / rel).read_text(encoding="utf-8")
             urls = re.findall(r"https?://[^\s'\"<>)]+", txt)
@@ -549,8 +549,9 @@ class TestPassaNaPorta(unittest.TestCase):
         )
         self.assertIsNone(emoji_re.search(readme))
         lic = (ROOT / "LICENSE").read_text(encoding="utf-8")
+        notice = (ROOT / "NOTICE").read_text(encoding="utf-8")
         self.assertIn("Apache License", lic)
-        self.assertIn("2026 Carlos", lic)
+        self.assertIn("2026 Carlos", notice)
 
 
 if __name__ == "__main__":
